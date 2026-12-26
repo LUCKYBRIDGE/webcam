@@ -29,7 +29,9 @@
 
 ## 개발과 릴리스
 
-Node.js 22 이상에서 `npm ci`, `npm test`, `npm start` 순으로 확인합니다. 공식 웹과 Windows 앱은 production/sources.mjs에 등록한 파일과 공통 board.js, timer.js를 씁니다. 루트 index.html과 app.js는 이전 버전이며 배포 대상에서 제외합니다.
+Node.js 22 이상에서 `npm ci`, `npm test`, `npm start` 순으로 확인합니다. 화면을 수정할 때는 `production/index.html`과 `production/app.js`를 편집합니다. 공식 웹과 Windows 앱은 `production/sources.mjs`에 등록한 파일과 공통 `board.js`, `timer.js`를 씁니다.
+
+웹 미리보기는 `npm run build:web` 실행 후 `.web-build/`를 로컬 서버의 루트로 사용합니다. Electron은 개발 중에 `.web-build/index.html`을 열고, 패키징 후에는 같은 빌드 결과를 앱 내부의 `index.html`로 엽니다.
 
 1. `npm run dist:win`으로 .web-build를 새로 생성하고 Windows x64 앱을 패키징합니다.
 2. `npm run build:web -- --windows`로 실행 파일을 분할하고 `node production/build-worker.mjs > dist/knolcam-workspace.mjs`로 화면 Worker를 생성합니다. 이 단계 이후 일반 build:web을 실행하면 다운로드 조각이 빠집니다.
@@ -54,7 +56,7 @@ Node.js 22 이상에서 `npm ci`, `npm test`, `npm start` 순으로 확인합니
 
 저장소 루트에서 `node --experimental-test-coverage --test production/mirror.test.cjs`로 창 수명, 화면 전환, 모바일 안내, 팝업 차단과 Worker 경로를 검사합니다. `node production/build-worker.mjs > /tmp/knolcam-worker.mjs`로 생성한 모듈은 기존 KNOLCAM 서비스 바인딩에서 board.js, timer.js, 아이콘 및 Windows 다운로드를 받습니다.
 
-실기기에서는 확장 화면으로 옮겨 전체화면 전환, USB 분리 후 재연결, 휴대폰 무선 전송 중 가로 회전·알림·전송 종료를 확인합니다. 웹 리소스를 변경할 때에는 캐시가 남지 않도록 index.html과 sources.mjs의 버전 경로를 함께 변경합니다.
+실기기에서는 확장 화면으로 옮겨 전체화면 전환, USB 분리 후 재연결, 휴대폰 무선 전송 중 가로 회전·알림·전송 종료를 확인합니다. 웹 리소스를 변경할 때에는 캐시가 남지 않도록 `production/index.html`과 `production/sources.mjs`의 버전 경로를 함께 변경합니다.
 
 ## 수업 허브와 A2UI 구성
 
