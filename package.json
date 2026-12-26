@@ -1,33 +1,52 @@
 {
   "name": "knolcam",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Offline classroom document camera / 놀화상기",
+  "description": "Offline classroom document camera / 놀캠",
   "main": "main.cjs",
   "scripts": {
-    "start": "electron .",
-    "dist:win": "electron-builder --win portable"
+    "start": "npm run build:web && electron .",
+    "dist:win": "npm run build:web && electron-builder --win portable --x64 --publish never",
+    "build:web": "node scripts/build-web.mjs",
+    "test": "node --test"
   },
   "devDependencies": {
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1"
+  },
+  "overrides": {
+    "minimatch@>=7.0.0 <11.0.8": "11.0.27",
+    "cross-spawn@7": "7.1.2",
+    "tar@7": "8.2.1",
+    "semver@7": "7.8.6"
   },
   "build": {
     "appId": "com.knolquiz.webcam",
     "productName": "KnolCam",
     "files": [
-      "index.html",
-      "assets/shortcuts/*",
-      "app.js",
       "main.cjs",
-      "package.json"
+      "package.json",
+      {
+        "from": ".web-build",
+        "to": ".",
+        "filter": [
+          "**/*",
+          "!_headers",
+          "!download-parts/**"
+        ]
+      }
     ],
     "win": {
+      "electronLanguages": [
+        "ko",
+        "en-US"
+      ],
+      "icon": "assets/knolcam-icon.png",
       "target": [
         "portable"
       ],
-      "artifactName": "놀화상기.${ext}"
+      "artifactName": "놀캠.${ext}"
     }
   },
-  "productName": "놀화상기"
+  "productName": "놀캠"
 }

@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id),
   strokeContext = stroke.getContext('2d'),
   pausedView = $('pausedView'),
   still = $('still');
+let photoOpen = false;
 let stream = null,
   mode = 'move',
   drawing = false,
@@ -30,6 +31,11 @@ const scenes = {
   chalk: { button: 'sceneChalk', label: '칠판', background: '#183b33', pen: '#f7f6eb', tool: 'pen' },
   white: { button: 'sceneWhite', label: '화이트보드', background: '#fcfbf7', pen: '#182430', tool: 'pen' },
 };
+let hasCameraInk = false;
+function clearCameraInk() {
+  if (hasCameraInk) ctx.clearRect(0, 0, ink.width, ink.height);
+  hasCameraInk = false;
+}
 let inkViewport = null;
 function resize() {
   finishStroke();
@@ -40,7 +46,7 @@ function resize() {
   const pixelHeight = Math.round(height * devicePixelRatio);
   if (inkViewport?.width === width && inkViewport.height === height &&
       ink.width === pixelWidth && ink.height === pixelHeight) return;
-  const old = inkViewport ? document.createElement('canvas') : null;
+  const old = hasCameraInk && inkViewport ? document.createElement('canvas') : null;
   if (old) Object.assign(old, { width: ink.width, height: ink.height }).getContext('2d').drawImage(ink, 0, 0);
   ink.width = pixelWidth;
   ink.height = pixelHeight;
@@ -55,6 +61,7 @@ function resize() {
   inkViewport = { width, height };
   stroke.width = stroke.height = 1;
   board?.resize(ink.width, ink.height);
+  mirror.redraw();
   update();
 }
 new ResizeObserver(resize).observe(stage);
@@ -76,6 +83,7 @@ function update() {
   workspaceUi?.showZoom(zoom);
   s.setProperty('--media-width', width + 'px');
   s.setProperty('--media-height', height + 'px');
+  mirror.sync();
 }
 const mediaDevices = navigator.mediaDevices;
 const cameraButton = $('start');
@@ -138,13 +146,13 @@ function rememberCamera(value) {
 
 function updateCameraButton() {
   const connected = Boolean(stream) && !starting;
-  const label = !cameraRequested ? '카메라 시작' : connected ? '카메라 끄기' : '연결 취소';
+  const label = photoOpen ? '사진 닫기' : !cameraRequested ? '카메라 시작' : connected ? '카메라 끄기' : '연결 취소';
   cameraButton.textContent = centerCameraButton.textContent = label;
   cameraButton.toggleAttribute('data-requested', cameraRequested);
   cameraButton.disabled = centerCameraButton.disabled = starting && !cameraRequested;
-  for (const select of deviceSelectors) select.disabled = starting;
+  for (const select of deviceSelectors) select.disabled = starting || photoOpen;
   updateDesktopAutoOption();
-  qualitySelect.disabled = starting;
+  qualitySelect.disabled = starting || photoOpen;
   cameraButton.classList.toggle('active', connected);
 }
 
@@ -221,7 +229,7 @@ function endCamera(message, clearView = false) {
     pausedFrame = null;
     still.width = still.height = pausedView.width = pausedView.height = 1;
     setMode('move');
-    ctx.clearRect(0, 0, ink.width, ink.height);
+    clearCameraInk();
   }
   refreshView();
   updateCameraButton();
@@ -422,6 +430,7 @@ function beginCamera(allowStartupFallback = false) {
 }
 
 function toggleCamera() {
+  if (photoOpen) return closePhoto();
   if (cameraRequested) {
     const connected = Boolean(stream) && !starting;
     endCamera(connected ? '카메라가 종료되었습니다' : '카메라 연결이 취소되었습니다', connected);
@@ -430,7 +439,7 @@ function toggleCamera() {
   if (!starting) return beginCamera(true);
 }
 
-async function handleDeviceChange() {
+async function handleDeviceChange(event) {
   if (document.hidden || !pageActive) return;
   const attempt = cameraAttempt;
   const previous = stream;
@@ -447,7 +456,9 @@ async function handleDeviceChange() {
   const track = stream.getVideoTracks()[0];
   const activeId = track?.getSettings().deviceId;
   // A list with redacted IDs cannot prove that the active device was removed.
-  const devicesIdentified = devices?.every((device) => device.deviceId);
+  // Some browsers temporarily return [] on tab activation even for a live track.
+  const devicesIdentified = (event?.type === 'devicechange' || devices?.length) &&
+    devices?.every((device) => device.deviceId);
   if (
     track?.readyState === 'ended' ||
     (activeId && devicesIdentified && !devices.some(({ deviceId }) => deviceId === activeId))
@@ -502,17 +513,20 @@ function mediaSize(viewWidth = stage.clientWidth, viewHeight = stage.clientHeigh
 }
 
 function refreshView() {
+  mirror.redraw(true);
   const frozen = captured || paused;
   document.body.setAttribute('data-view', frozen ? 'frozen' : stream ? 'live' : 'empty');
   still.hidden = !captured;
   pausedView.hidden = captured || !paused;
   video.hidden = frozen;
   $('hint').hidden = Boolean(stream || frozen);
-  $('pause').textContent = frozen ? '재생' : '일시정지';
+  $('pause').title = photoOpen ? '사진 닫기 (Space)' : '일시정지 또는 재생 (Space)';
+  $('shot').disabled = photoOpen;
+  $('pause').textContent = photoOpen ? '사진 닫기' : frozen ? '재생' : '일시정지';
   update();
 }
 
-function frame() {
+function frame(forPrint = false) {
   const w = stage.clientWidth;
   const h = stage.clientHeight;
   const c = document.createElement('canvas');
@@ -520,7 +534,7 @@ function frame() {
   c.height = Math.round(h * devicePixelRatio);
   const g = c.getContext('2d');
   g.scale(c.width / w, c.height / h);
-  g.fillStyle = scenes[board?.mode || 'camera'].background;
+  g.fillStyle = forPrint && !board?.ink ? '#fff' : scenes[board?.mode || 'camera'].background;
   g.fillRect(0, 0, w, h);
   const boardInk = board?.ink;
   if (boardInk) {
@@ -534,7 +548,7 @@ function frame() {
   g.scale(zoom, zoom);
   g.rotate((rot * Math.PI) / 180);
   g.scale(flipX, flipY);
-  g.filter = 'brightness(' + $('brightness').value + ') contrast(' + $('contrast').value + ')';
+  g.filter = stage.style.getPropertyValue('--preview-filter') || 'none';
   g.drawImage(currentSource(), -width / 2, -height / 2, width, height);
   g.restore();
   g.drawImage(ink, 0, 0, w, h);
@@ -550,7 +564,10 @@ function shot() {
   if (board?.ink) return;
   if (!hasFrame()) return status('카메라 영상이 나오면 캡처할 수 있습니다');
   finishStroke();
-  const c = frame();
+  setStill(frame());
+}
+
+function setStill(c) {
   still.width = c.width;
   still.height = c.height;
   still.getContext('2d').drawImage(c, 0, 0);
@@ -567,25 +584,61 @@ function shot() {
   coverScreen = false;
   updateFitButton();
   $('brightness').value = $('contrast').value = 1;
-  ctx.clearRect(0, 0, ink.width, ink.height);
+  clearCameraInk();
   setMode('pen');
   refreshView();
   status('캡처 완료 · 필기 후 저장');
 }
 
-function save() {
-  if (!hasFrame()) return workspaceUi?.notify('저장할 카메라 영상이 아직 없습니다');
+function snapshot(forPrint = false) {
+  if (!hasFrame()) {
+    workspaceUi.notify('카메라, 사진 또는 판서 화면을 먼저 열어 주세요');
+    return null;
+  }
   finishStroke();
-  frame().toBlob((blob) => {
-    if (!blob) return workspaceUi?.notify('이미지를 만들 수 없습니다 · 다시 시도하세요');
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = '놀캠-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
-    link.click();
-    workspaceUi?.notify('PNG 다운로드를 시작했습니다');
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-  }, 'image/png');
+  return frame(forPrint);
+}
+
+function download(blob) {
+  if (!blob) return workspaceUi.notify('이미지를 만들 수 없습니다 · 다시 시도하세요');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '놀캠-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
+  link.click();
+  workspaceUi.notify('PNG 다운로드를 시작했습니다');
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+function save() {
+  snapshot()?.toBlob(download, 'image/png');
+}
+
+function loadPhoto(photo) {
+  if ((captured || paused || hasCameraInk) &&
+      !window.confirm('카메라 화면의 정지 이미지와 필기가 사라집니다. 사진으로 바꿀까요?')) return;
+  setScene('camera');
+  finishStroke();
+  autoStart = false;
+  endCamera('', true);
+  photoOpen = true;
+  document.body.setAttribute('data-photo','');
+  setStill(photo);
+  updateCameraButton();
+  status('사진 · 필기 후 저장하거나 수업 허브에서 공유·인쇄하세요');
+}
+
+function closePhoto() {
+  if (!window.confirm('사진과 그 위의 필기를 닫을까요? 저장하지 않은 변경은 사라집니다.')) return;
+  photoOpen = false;
+  document.body.removeAttribute('data-photo');
+  zoom = flipX = flipY = 1;
+  panX = panY = rot = 0;
+  coverScreen = false;
+  $('brightness').value = $('contrast').value = 1;
+  updateFitButton();
+  updateFlipButtons();
+  endCamera('사진을 닫았습니다 · 카메라 시작을 눌러 주세요', true);
 }
 
 async function live() {
@@ -599,7 +652,7 @@ async function live() {
   if (stream !== active || !(captured || paused)) return;
   finishStroke();
   if (captured) {
-    ctx.clearRect(0, 0, ink.width, ink.height);
+    clearCameraInk();
     setMode('move');
   }
   captured = false;
@@ -630,6 +683,7 @@ function point(event) {
 }
 
 function paint(from, to) {
+  mirror.redraw();
   const size = Number($('size').value) * devicePixelRatio;
   strokeContext.fillStyle = strokeContext.strokeStyle = mode === 'marker' ? '#ffe04d' : $('color').value;
   strokeContext.lineWidth = mode === 'marker' ? Math.max(14 * devicePixelRatio, size * 3) : size;
@@ -649,7 +703,9 @@ function finishStroke(event) {
   if (!drawing || (event && event.pointerId !== drawing)) return;
   drawing = false;
   if (mode === 'move') return;
+  mirror.redraw();
   const target = board?.ink?.getContext('2d') || ctx;
+  if (!board?.ink) hasCameraInk = true;
   target.save();
   target.globalAlpha = mode === 'marker' ? 0.36 : 1;
   target.drawImage(stroke, 0, 0);
@@ -716,6 +772,7 @@ function setScene(next) {
   scenes[board.mode].pen = $('color').value;
   scenes[board.mode].tool = mode;
   board.setMode(next);
+  mirror.redraw(true);
   const isCamera = next === 'camera';
   document.body.setAttribute('data-scene', next);
   $('cameraTools').hidden = !isCamera;
@@ -823,24 +880,22 @@ document.addEventListener('fullscreenchange', () => {
   $('full').setAttribute('aria-pressed', String(active));
 });
 
-if (isMobile && typeof $('mirrorDialog').showModal === 'function') {
-  $('mirrorBtn').hidden = false;
-  $('mirrorIos').hidden = !isIos && isAndroid;
-  $('mirrorAndroid').hidden = isIos;
-  $('mirrorBtn').onclick = () => $('mirrorDialog').showModal();
-}
+window.classroomMaterials.bind({snapshot, download, loadPhoto, notify:workspaceUi.notify});
+const mirror = window.classroomMirror.bind({ isIos, isAndroid, isMobile, dismissPopovers });
 
 workspaceUi?.bind({
   isBoard: () => Boolean(board?.ink),
   clearDrawing() {
     finishStroke();
+    mirror.redraw();
     if (board?.ink) board.clear();
-    else ctx.clearRect(0, 0, ink.width, ink.height);
+    else clearCameraInk();
   },
   dismissPopovers,
   cancelTextPlacement: () => board?.cancelTextPlacement(),
 });
 $('pause').onclick = () => {
+  if (photoOpen) return closePhoto();
   if (board?.ink) return;
   if (captured || paused) return live();
   if (!hasFrame()) return status('카메라 영상이 나오면 일시정지할 수 있습니다');

@@ -1,0 +1,14 @@
+name = "knolcam"
+main = "download-worker.mjs"
+compatibility_date = "2026-11-23"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "webcam.knolquiz.com"
+custom_domain = true
+
+[assets]
+directory = "./.web-build"
+binding = "ASSETS"
+run_worker_first = ["/downloads/knolcam-windows-x64.exe", "/download-parts/*"]

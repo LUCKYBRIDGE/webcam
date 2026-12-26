@@ -1,0 +1,13 @@
+name = "knolcam-workspace"
+main = "dist/knolcam-workspace.mjs"
+compatibility_date = "2026-11-23"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "webcam.knolquiz.com/*"
+zone_name = "knolquiz.com"
+
+[[services]]
+binding = "KNOLCAM"
+service = "knolcam"

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-const release = 'workspace-20261128';
+import { sources } from './sources.mjs';
 const files = {};
 const types = {
   html: 'text/html; charset=utf-8',
@@ -9,13 +9,6 @@ const types = {
   svg: 'image/svg+xml',
   png: 'image/png'
 };
-
-const sources = [
-  ['index.html', 'index.html'],
-  ...['app.js', 'workspace-ui.js', 'style.css'].map(name => [release + '/' + name, name]),
-  ...['knolquiz-mark.svg', 'knolstory-mark.svg', 'knolart-mark.svg', 'nolprint-mark-pink.png', 'nolsaju-mark.svg']
-    .map(name => [release + '/' + name, '../assets/shortcuts/' + name])
-];
 
 for (const [path, source] of sources) {
   const extension = path.split('.').at(-1);

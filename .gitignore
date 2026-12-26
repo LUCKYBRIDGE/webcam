@@ -1,0 +1,4 @@
+/.web-build/
+/.wrangler/
+/dist/
+/node_modules/

@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="USB 실물화상기와 웹캠을 연결해 수업 자료를 비추고, 캡처한 화면에 필기하는 교실 도구">
   <meta name="theme-color" content="#131c22">
@@ -12,10 +13,13 @@
   <title>놀화상기 · 교실 실물화상기</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon.png">
   <link rel="apple-touch-icon" href="./assets/knolcam-icon.png">
-  <link rel="stylesheet" href="./workspace-20261128/style.css?v=desktop-cameras">
+  <link rel="stylesheet" href="./workspace-20261226-r2/style.css">
   <script src="./board.js" defer></script>
-  <script src="./workspace-20261128/workspace-ui.js" defer></script>
-  <script src="./workspace-20261128/app.js?v=desktop-cameras" defer></script>
+  <script src="./workspace-20261226-r2/hub.js" defer></script>
+  <script src="./workspace-20261226-r2/workspace-ui.js" defer></script>
+  <script src="./workspace-20261226-r2/mirror.js" defer></script>
+  <script src="./workspace-20261226-r2/materials.js" defer></script>
+  <script src="./workspace-20261226-r2/app.js" defer></script>
   <script src="./timer.js" defer></script>
 </head>
 <body data-scene="camera" data-view="empty" data-toolbar="open">
@@ -31,20 +35,8 @@
     </div>
     <div class="topbar-actions">
       <button id="start" type="button">카메라 시작</button>
-      <button id="mirrorBtn" type="button" aria-haspopup="dialog" aria-label="미러링 방법" hidden>미러링</button>
-      <div id="serviceLinks">
-        <button id="servicesBtn" type="button" aria-controls="servicesPanel" aria-expanded="false">바로가기</button>
-        <nav id="servicesPanel" aria-label="놀 서비스 바로가기" hidden>
-          <div class="service-grid">
-            <a href="https://knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261128/knolquiz-mark.svg" width="32" height="32" alt=""><span>놀퀴즈</span></a>
-            <button id="storyLink" type="button"><img src="./workspace-20261128/knolstory-mark.svg" width="32" height="32" alt=""><span>놀스토리</span></button>
-            <a href="https://art.knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261128/knolart-mark.svg" width="32" height="32" alt=""><span>놀아트</span></a>
-            <a href="https://print.knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261128/nolprint-mark-pink.png" width="32" height="32" alt=""><span>놀프린트</span></a>
-            <a href="https://name.knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261128/nolsaju-mark.svg" width="32" height="32" alt=""><span>놀사주</span></a>
-          </div>
-          <p id="storyNotice" role="status"></p>
-        </nav>
-      </div>
+      <button id="mirrorBtn" type="button" aria-haspopup="dialog" aria-controls="mirrorDialog" hidden>미러링</button>
+      <button id="servicesBtn" type="button" aria-controls="servicesPanel" aria-haspopup="dialog">수업 허브</button>
     </div>
   </header>
 
@@ -165,12 +157,69 @@
     </div>
   </section>
 
+  <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" hidden>
+  <dialog id="shareOptions" aria-labelledby="shareTitle">
+    <form method="dialog" class="text-form">
+      <header class="panel-heading"><h2 id="shareTitle">수업 화면 공유</h2><button aria-label="공유 닫기">×</button></header>
+      <p>기기 공유창을 열 수 없습니다. 현재 화면과 필기를 이미지로 가져가세요.</p>
+      <button id="copyScreen" class="primary" type="button">이미지 복사</button>
+      <p id="copyError" role="alert" hidden>복사할 수 없습니다. PNG 파일로 저장해 주세요.</p>
+      <button id="shareSave" type="button">PNG 저장</button>
+    </form>
+  </dialog>
+  <dialog id="servicesPanel" aria-labelledby="hubHeading">
+    <header class="panel-heading">
+      <h2 id="hubHeading">수업 허브</h2>
+      <button type="button" id="hubClose" aria-label="수업 허브 닫기">×</button>
+    </header>
+    <section aria-labelledby="hubLocal">
+      <h3 id="hubLocal">놀화상기에서 바로 쓰기</h3>
+      <div id="hubActions"></div>
+      <div id="materialActions">
+        <button id="photoOpen" type="button">사진 불러오기</button>
+        <button id="shareScreen" type="button">공유하기</button>
+        <button id="printScreen" type="button">바로 인쇄</button>
+      </div>
+      <small id="materialHint">공유와 인쇄에는 현재 화면과 필기만 담깁니다.</small>
+    </section>
+    <nav aria-labelledby="hubExternal">
+      <h3 id="hubExternal">다른 서비스 <span>새 탭에서 열기 ↗</span></h3>
+      <div class="hub-links">
+        <a class="hub-link" href="https://knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261226-r2/knolquiz-mark.svg" width="32" height="32" alt=""><span>놀퀴즈<small>퀴즈·게임</small></span></a>
+        <a class="hub-link" href="https://story.knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261226-r2/knolstory-mark.svg" width="32" height="32" alt=""><span>놀스토리<small>이야기 읽기</small></span></a>
+        <a class="hub-link" href="https://art.knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261226-r2/knolart-mark.svg" width="32" height="32" alt=""><span>놀아트<small>미술 활동</small></span></a>
+        <a class="hub-link" href="https://print.knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261226-r2/nolprint-mark-pink.png" width="32" height="32" alt=""><span>놀프린트<small>확대 인쇄</small></span></a>
+        <a class="hub-link" href="https://discuss.knolquiz.com/" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><path fill="#b9cdfd" d="M3 5h21v15H12l-7 5v-5H3z"/><path fill="#79d3c1" d="M14 15h16v10h-2v5l-6-5h-8z"/></svg><span>놀토의<small>토의 활동</small></span></a>
+        <a class="hub-link" href="https://name.knolquiz.com/" target="_blank" rel="noopener noreferrer"><img src="./workspace-20261226-r2/nolsaju-mark.svg" width="32" height="32" alt=""><span>놀사주<small>이름·사주</small></span></a>
+      </div>
+      <p>새 탭으로 영상이나 필기가 전송되지 않습니다. 수업을 계속하려면 이 탭으로 돌아오세요.</p>
+    </nav>
+  </dialog>
+
+  <button id="exitFocus" type="button" hidden>도구 보기</button>
   <dialog id="mirrorDialog" aria-labelledby="mirrorTitle">
     <form class="text-form" method="dialog">
-      <header class="panel-heading"><h2 id="mirrorTitle">미러링 방법</h2><button type="submit" aria-label="미러링 방법 닫기">×</button></header>
-      <p>휴대폰과 교실 화면을 같은 Wi-Fi에 연결하세요.</p>
-      <p id="mirrorIos" hidden><strong>iPhone · iPad</strong><br>제어 센터 → 화면 미러링 → 기기 선택</p>
-      <p id="mirrorAndroid" hidden><strong>갤럭시</strong><br>빠른 설정 → Smart View → 기기 선택<br><strong>Google Cast 호환 화면</strong><br>Google Home → 기기 선택 → 화면 전송</p>
+      <header class="panel-heading"><h2 id="mirrorTitle">교실 화면 미러링</h2><button type="submit" aria-label="미러링 닫기">×</button></header>
+      <section id="secondDisplay">
+        <strong>수업 화면만 새 창에 표시</strong>
+        <p>화면을 확장한 뒤 새 창을 전자칠판이나 TV로 옮겨 두 번 클릭하세요. 카메라와 판서만 보이고 도구는 이곳에 남습니다.</p>
+        <button id="openDisplay" class="primary" type="button">수업 화면 새 창 열기</button>
+        <button id="closeDisplay" type="button" hidden>새 창 닫기</button>
+        <p id="displayNotice" role="status"></p>
+      </section>
+      <section>
+        <strong>기기에서 TV에 연결하기</strong>
+        <p id="mirrorWindows">Windows · 무선은 Win + K로 기기를 연결하고, Win + P에서 복제를 선택하세요.</p>
+        <p id="mirrorMac">Mac · 제어 센터 → 화면 미러링 → 기기 선택</p>
+        <p id="mirrorIos" hidden>iPhone · iPad · 제어 센터 → 화면 미러링 → 기기 선택</p>
+        <p id="mirrorAndroid" hidden>갤럭시 · 빠른 설정 → Smart View → 기기 선택<br>Google Cast · Google Home → 기기 선택 → 화면 전송</p>
+        <p>무선은 호환 기기와 네트워크를 확인하세요. 알림도 보일 수 있어요. 연결 해제는 기기에서 해 주세요.</p>
+      </section>
+      <section>
+        <strong>놀화상기 화면 정리</strong>
+        <p>도구만 숨깁니다. 연결은 기기에서 먼저 해 주세요. 돌아오려면 도구 보기 또는 Esc를 누르세요.</p>
+        <button id="focusView" type="button">도구 숨기고 크게 보기</button>
+      </section>
     </form>
   </dialog>
 
@@ -223,6 +272,10 @@
         <ol>
           <li><strong>자료 보여 주기</strong> · PC에서는 상단 카메라 목록에서 내장 카메라·웹캠·USB 실물화상기를 선택할 수 있습니다. 휴대폰에서는 가운데 <strong>카메라 시작</strong>을 누릅니다. 브라우저가 권한을 물으면 <strong>허용</strong>을 누릅니다.</li>
           <li><strong>원하는 영상 고르기</strong> · PC에서는 상단 목록, 휴대폰에서는 <strong>설정 → 카메라</strong>에서 장치를 고릅니다. 영상 방향을 바꾸려면 설정의 <strong>좌우 반전</strong> 또는 <strong>상하 반전</strong>을 누릅니다.</li>
+          <li><strong>사진 불러오기</strong>로 JPG·PNG·WebP를 열고 필기하세요. 카메라는 꺼지며 사진은 기기에서만 처리됩니다. 사진을 닫기 전에 필기를 저장하세요.</li>
+          <li><strong>공유하기 · 바로 인쇄</strong>는 현재 화면과 필기를 한 장으로 만듭니다. 기기 공유창을 지원하지 않으면 이미지를 복사하거나 저장하세요. 인쇄창에서 용지 방향과 프린터 또는 PDF 저장을 선택하세요.</li>
+          <li><strong>수업 허브</strong>에서 판서와 타이머를 바로 열거나 다른 놀 서비스를 새 탭에서 시작하세요. 저장한 이미지가 필요하면 해당 서비스에서 파일을 직접 선택하세요.</li>
+          <li><strong>미러링</strong>에서 교사용 도구를 제외한 수업 창을 열 수 있습니다. 무선 화면 복제는 기기에서 연결하고 도구를 숨기세요.</li>
           <li><strong>모니터에 크게 띄우기</strong> · <strong>전체화면</strong>을 누르고, 필요하면 <strong>도구 접기</strong>로 도구 모음을 줄입니다. 다시 보려면 <strong>도구 펴기</strong>를 누릅니다.</li>
           <li><strong>카메라 없이 시작하기</strong> · <strong>칠판</strong> 또는 <strong>화이트보드</strong>를 누르면 바로 필기할 수 있습니다.</li>
         </ol>

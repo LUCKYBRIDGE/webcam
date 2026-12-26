@@ -88,29 +88,7 @@
       if (event.submitter?.value === 'clear') clearDrawing();
     });
 
-    const services = byId('serviceLinks');
-    const servicesButton = byId('servicesBtn');
-    const servicesPanel = byId('servicesPanel');
-    const storyNotice = byId('storyNotice');
-    function setServicesOpen(open) {
-      servicesPanel.hidden = !open;
-      servicesButton.setAttribute('aria-expanded', String(open));
-      if (!open) storyNotice.textContent = '';
-    }
-    servicesButton.onclick = () => setServicesOpen(servicesPanel.hidden);
-    byId('storyLink').onclick = () => { storyNotice.textContent = '놀스토리는 추후 서비스 예정입니다.'; };
-    document.addEventListener('pointerdown', (event) => {
-      if (!servicesPanel.hidden && !services.contains(event.target)) {
-        if (servicesPanel.contains(document.activeElement)) servicesButton.focus();
-        setServicesOpen(false);
-      }
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !servicesPanel.hidden) {
-        servicesButton.focus();
-        setServicesOpen(false);
-      }
-    });
+    window.classroomHub.bind({ dismissPopovers, cancelTextPlacement });
 
     byId('helpBtn').onclick = () => {
       guide.showModal();
@@ -136,7 +114,7 @@
         stage.focus({ preventScroll: true });
     });
     document.addEventListener('keydown', (event) => {
-      if (event.defaultPrevented || guide.open || byId('boardTextDialog').open || clearDialog.open || byId('mirrorDialog').open ||
+      if (event.defaultPrevented || byId('shareOptions').open || byId('servicesPanel').open || guide.open || byId('boardTextDialog').open || clearDialog.open || byId('mirrorDialog').open ||
           event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target.closest?.('#timerPanel')) return;
       if (event.key === 'Escape') {
