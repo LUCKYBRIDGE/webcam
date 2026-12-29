@@ -7,12 +7,13 @@ const types = {
   js: 'application/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
   svg: 'image/svg+xml',
+  webp: 'image/webp',
   png: 'image/png'
 };
 
 for (const [path, source] of sources) {
   const extension = path.split('.').at(-1);
-  const contents = readFileSync(new URL(source, import.meta.url), extension === 'png' ? 'base64' : 'utf8');
+  const contents = readFileSync(new URL(source, import.meta.url), ['png','webp'].includes(extension) ? 'base64' : 'utf8');
   files['/' + path] = [types[extension], contents];
 }
 
@@ -34,7 +35,7 @@ export default {
     const asset = Object.hasOwn(files, path) && files[path];
     if (!asset || !['GET', 'HEAD'].includes(request.method)) return env.KNOLCAM.fetch(request);
     const [type, contents] = asset;
-    const body = type === 'image/png' ? Uint8Array.from(atob(contents), char => char.charCodeAt(0)) : contents;
+    const body = ['image/png','image/webp'].includes(type) ? Uint8Array.from(atob(contents), char => char.charCodeAt(0)) : contents;
     return new Response(request.method === 'HEAD' ? null : body, {
       headers: { ...securityHeaders, 'Content-Type': type, 'Cache-Control': path === '/index.html' ? 'no-cache' : 'public, max-age=31536000, immutable' }
     });
