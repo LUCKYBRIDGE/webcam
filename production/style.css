@@ -504,3 +504,5 @@ body[data-photo] #desktopCameraPicker, body[data-photo] #start, body[data-photo]
   body[data-printing] > :not(#printFrame) { display: none !important; }
   body[data-printing] #printFrame { display: block; width: 100%; height: 96vh; object-fit: contain; }
 }
+
+.class-desk { pointer-events:auto; display:inline-flex; align-items:center; min-height:44px; color:inherit; font-size:15px; text-underline-offset:4px; }
